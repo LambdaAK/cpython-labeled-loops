@@ -790,6 +790,35 @@ _PyPegen_class_def_decorators(Parser *p, asdl_expr_seq *decorators, stmt_ty clas
         class_def->end_col_offset, p->arena);
 }
 
+/* Construct a loop equivalent to loop, but with a label. The new node starts
+ * at the label. */
+stmt_ty
+_PyPegen_labeled_loop(Parser *p, expr_ty label, stmt_ty loop)
+{
+    assert(label != NULL && label->kind == Name_kind);
+    assert(loop != NULL);
+    identifier name = label->v.Name.id;
+    switch (loop->kind) {
+    case For_kind:
+        return _PyAST_For(
+            loop->v.For.target, loop->v.For.iter, loop->v.For.body,
+            loop->v.For.orelse, loop->v.For.type_comment, name,
+            EXTRA_EXPR(label, loop));
+    case AsyncFor_kind:
+        return _PyAST_AsyncFor(
+            loop->v.AsyncFor.target, loop->v.AsyncFor.iter,
+            loop->v.AsyncFor.body, loop->v.AsyncFor.orelse,
+            loop->v.AsyncFor.type_comment, name,
+            EXTRA_EXPR(label, loop));
+    case While_kind:
+        return _PyAST_While(
+            loop->v.While.test, loop->v.While.body, loop->v.While.orelse, name,
+            EXTRA_EXPR(label, loop));
+    default:
+        Py_UNREACHABLE();
+    }
+}
+
 /* Construct a KeywordOrStarred */
 KeywordOrStarred *
 _PyPegen_keyword_or_starred(Parser *p, void *element, int is_keyword)

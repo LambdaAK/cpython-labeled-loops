@@ -288,9 +288,19 @@ class Unparser(NodeVisitor):
 
     def visit_Break(self, node):
         self.fill("break")
+        self._write_label(node)
 
     def visit_Continue(self, node):
         self.fill("continue")
+        self._write_label(node)
+
+    def _write_label(self, node):
+        if node.label:
+            self.write(" ", node.label)
+
+    def _fill_loop(self, keyword, node):
+        label = f"{node.label}: " if node.label else ""
+        self.fill(label + keyword, allow_semicolon=False)
 
     def visit_Delete(self, node):
         self.fill("del ")
@@ -478,7 +488,7 @@ class Unparser(NodeVisitor):
         self._for_helper("async for ", node)
 
     def _for_helper(self, fill, node):
-        self.fill(fill, allow_semicolon=False)
+        self._fill_loop(fill, node)
         self.set_precedence(_Precedence.TUPLE, node.target)
         self.traverse(node.target)
         self.write(" in ")
@@ -509,7 +519,7 @@ class Unparser(NodeVisitor):
                 self.traverse(node.orelse)
 
     def visit_While(self, node):
-        self.fill("while ", allow_semicolon=False)
+        self._fill_loop("while ", node)
         self.traverse(node.test)
         with self.block():
             self.traverse(node.body)

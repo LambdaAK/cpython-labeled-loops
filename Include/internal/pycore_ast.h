@@ -264,6 +264,7 @@ struct _stmt {
             asdl_stmt_seq *body;
             asdl_stmt_seq *orelse;
             string type_comment;
+            identifier label;
         } For;
 
         struct {
@@ -272,12 +273,14 @@ struct _stmt {
             asdl_stmt_seq *body;
             asdl_stmt_seq *orelse;
             string type_comment;
+            identifier label;
         } AsyncFor;
 
         struct {
             expr_ty test;
             asdl_stmt_seq *body;
             asdl_stmt_seq *orelse;
+            identifier label;
         } While;
 
         struct {
@@ -350,6 +353,14 @@ struct _stmt {
         struct {
             expr_ty value;
         } Expr;
+
+        struct {
+            identifier label;
+        } Break;
+
+        struct {
+            identifier label;
+        } Continue;
 
     } v;
     int lineno;
@@ -732,16 +743,16 @@ stmt_ty _PyAST_AnnAssign(expr_ty target, expr_ty annotation, expr_ty value, int
                          simple, int lineno, int col_offset, int end_lineno,
                          int end_col_offset, PyArena *arena);
 stmt_ty _PyAST_For(expr_ty target, expr_ty iter, asdl_stmt_seq * body,
-                   asdl_stmt_seq * orelse, string type_comment, int lineno, int
-                   col_offset, int end_lineno, int end_col_offset, PyArena
-                   *arena);
+                   asdl_stmt_seq * orelse, string type_comment, identifier
+                   label, int lineno, int col_offset, int end_lineno, int
+                   end_col_offset, PyArena *arena);
 stmt_ty _PyAST_AsyncFor(expr_ty target, expr_ty iter, asdl_stmt_seq * body,
-                        asdl_stmt_seq * orelse, string type_comment, int
-                        lineno, int col_offset, int end_lineno, int
+                        asdl_stmt_seq * orelse, string type_comment, identifier
+                        label, int lineno, int col_offset, int end_lineno, int
                         end_col_offset, PyArena *arena);
 stmt_ty _PyAST_While(expr_ty test, asdl_stmt_seq * body, asdl_stmt_seq *
-                     orelse, int lineno, int col_offset, int end_lineno, int
-                     end_col_offset, PyArena *arena);
+                     orelse, identifier label, int lineno, int col_offset, int
+                     end_lineno, int end_col_offset, PyArena *arena);
 stmt_ty _PyAST_If(expr_ty test, asdl_stmt_seq * body, asdl_stmt_seq * orelse,
                   int lineno, int col_offset, int end_lineno, int
                   end_col_offset, PyArena *arena);
@@ -781,10 +792,10 @@ stmt_ty _PyAST_Expr(expr_ty value, int lineno, int col_offset, int end_lineno,
                     int end_col_offset, PyArena *arena);
 stmt_ty _PyAST_Pass(int lineno, int col_offset, int end_lineno, int
                     end_col_offset, PyArena *arena);
-stmt_ty _PyAST_Break(int lineno, int col_offset, int end_lineno, int
-                     end_col_offset, PyArena *arena);
-stmt_ty _PyAST_Continue(int lineno, int col_offset, int end_lineno, int
-                        end_col_offset, PyArena *arena);
+stmt_ty _PyAST_Break(identifier label, int lineno, int col_offset, int
+                     end_lineno, int end_col_offset, PyArena *arena);
+stmt_ty _PyAST_Continue(identifier label, int lineno, int col_offset, int
+                        end_lineno, int end_col_offset, PyArena *arena);
 expr_ty _PyAST_BoolOp(boolop_ty op, asdl_expr_seq * values, int lineno, int
                       col_offset, int end_lineno, int end_col_offset, PyArena
                       *arena);

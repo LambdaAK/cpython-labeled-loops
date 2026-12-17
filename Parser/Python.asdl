@@ -31,9 +31,11 @@ module Python
           | AnnAssign(expr target, expr annotation, expr? value, int simple)
 
           -- use 'orelse' because else is a keyword in target languages
-          | For(expr target, expr iter, stmt* body, stmt* orelse, string? type_comment)
-          | AsyncFor(expr target, expr iter, stmt* body, stmt* orelse, string? type_comment)
-          | While(expr test, stmt* body, stmt* orelse)
+          | For(expr target, expr iter, stmt* body, stmt* orelse, string? type_comment,
+                identifier? label)
+          | AsyncFor(expr target, expr iter, stmt* body, stmt* orelse, string? type_comment,
+                     identifier? label)
+          | While(expr test, stmt* body, stmt* orelse, identifier? label)
           | If(expr test, stmt* body, stmt* orelse)
           | With(withitem* items, stmt* body, string? type_comment)
           | AsyncWith(withitem* items, stmt* body, string? type_comment)
@@ -51,7 +53,7 @@ module Python
           | Global(identifier* names)
           | Nonlocal(identifier* names)
           | Expr(expr value)
-          | Pass | Break | Continue
+          | Pass | Break(identifier? label) | Continue(identifier? label)
 
           -- col_offset is the byte offset in the utf8 string the parser uses
           attributes (int lineno, int col_offset, int? end_lineno, int? end_col_offset)

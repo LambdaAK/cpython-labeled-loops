@@ -135,6 +135,7 @@ compound_stmt[stmt_ty]:
     | &('for' | 'async') for_stmt
     | &'try' try_stmt
     | &'while' while_stmt
+    | &(NAME ':') labeled_loop
     | match_stmt
 
 # SIMPLE STATEMENTS
@@ -188,10 +189,14 @@ pass_stmt[stmt_ty]:
     | 'pass' { _PyAST_Pass(EXTRA) }
 
 break_stmt[stmt_ty]:
-    | 'break' { _PyAST_Break(EXTRA) }
+    | 'break' a=NAME {
+        CHECK_VERSION(stmt_ty, 16, "Labeled loops are", _PyAST_Break(a->v.Name.id, EXTRA)) }
+    | 'break' { _PyAST_Break(NULL, EXTRA) }
 
 continue_stmt[stmt_ty]:
-    | 'continue' { _PyAST_Continue(EXTRA) }
+    | 'continue' a=NAME {
+        CHECK_VERSION(stmt_ty, 16, "Labeled loops are", _PyAST_Continue(a->v.Name.id, EXTRA)) }
+    | 'continue' { _PyAST_Continue(NULL, EXTRA) }
 
 global_stmt[stmt_ty]: 'global' a[asdl_expr_seq*]=','.NAME+ {
     _PyAST_Global(CHECK(asdl_identifier_seq*, _PyPegen_map_names_to_ids(p, a)), EXTRA) }
@@ -405,7 +410,7 @@ else_block[asdl_stmt_seq*]:
 
 while_stmt[stmt_ty]:
     | invalid_while_stmt
-    | 'while' a=named_expression ':' b=block c=[else_block] { _PyAST_While(a, b, c, EXTRA) }
+    | 'while' a=named_expression ':' b=block c=[else_block] { _PyAST_While(a, b, c, NULL, EXTRA) }
 
 # For statement
 # -------------
@@ -413,10 +418,21 @@ while_stmt[stmt_ty]:
 for_stmt[stmt_ty]:
     | invalid_for_stmt
     | 'for' t=star_targets 'in' ~ ex=star_expressions ':' tc=[TYPE_COMMENT] b=block el=[else_block] {
-        _PyAST_For(t, ex, b, el, NEW_TYPE_COMMENT(p, tc), EXTRA) }
+        _PyAST_For(t, ex, b, el, NEW_TYPE_COMMENT(p, tc), NULL, EXTRA) }
     | 'async' 'for' t=star_targets 'in' ~ ex=star_expressions ':' tc=[TYPE_COMMENT] b=block el=[else_block] {
-        CHECK_VERSION(stmt_ty, 5, "Async for loops are", _PyAST_AsyncFor(t, ex, b, el, NEW_TYPE_COMMENT(p, tc), EXTRA)) }
+        CHECK_VERSION(stmt_ty, 5, "Async for loops are", _PyAST_AsyncFor(t, ex, b, el, NEW_TYPE_COMMENT(p, tc), NULL, EXTRA)) }
     | invalid_for_target
+
+# Labeled loop
+# ------------
+
+labeled_loop[stmt_ty]:
+    | a=NAME ':' b=loop_stmt {
+        CHECK_VERSION(stmt_ty, 16, "Labeled loops are", _PyPegen_labeled_loop(p, a, b)) }
+
+loop_stmt[stmt_ty]:
+    | &('for' | 'async') for_stmt
+    | &'while' while_stmt
 
 # With statement
 # --------------
