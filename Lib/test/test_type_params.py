@@ -930,6 +930,83 @@ class TypeParamsManglingTest(unittest.TestCase):
         self.assertIs(base1.__arg__, T)
         self.assertIs(base2.__arg__(), T)
 
+    def test_enclosing_class_names_are_mangled(self):
+        # gh-162574: private names that are not type parameters belong to the
+        # enclosing class, like in the definition of a non-generic class.
+        ns = run_code("""
+            from test.test_type_params import make_base
+
+            class Outer:
+                __Base = make_base("base")
+                __Meta = type("Meta", (type,), {})
+                __namespace = type("Namespace", (), {"_Outer__attr": make_base("attr")})
+
+                class Inner[T: __Base, U: (__Base, int), V = __Base](
+                    __Base, __namespace.__attr, metaclass=__Meta
+                ):
+                    pass
+        """)
+        Outer = ns["Outer"]
+        Base = Outer._Outer__Base
+        T, U, V = Outer.Inner.__type_params__
+        self.assertIs(T.__bound__, Base)
+        self.assertEqual(U.__constraints__, (Base, int))
+        self.assertIs(V.__default__, Base)
+        self.assertEqual(Outer.Inner.__bases__,
+                         (Base, Outer._Outer__namespace._Outer__attr, Generic))
+        self.assertIs(type(Outer.Inner), Outer._Outer__Meta)
+
+    def test_enclosing_class_names_are_mangled_in_nested_scopes(self):
+        ns = run_code("""
+            from test.test_type_params import make_base
+
+            _Outer__x = "x"
+
+            class Outer:
+                class Inner[T](
+                    make_base(lambda: __x),
+                    make_base(lambda: (lambda: __x)),
+                    make_base([__x for _ in (1,)]),
+                    make_base(__x for _ in (1,)),
+                ):
+                    pass
+        """)
+        base0, base1, base2, base3, _ = ns["Outer"].Inner.__bases__
+        self.assertEqual(base0.__arg__(), "x")
+        self.assertEqual(base1.__arg__()(), "x")
+        self.assertEqual(base2.__arg__, ["x"])
+        self.assertEqual(list(base3.__arg__), ["x"])
+
+    def test_enclosing_class_names_are_mangled_in_method(self):
+        class Outer:
+            def meth(self):
+                __Base = dict
+                class Inner[T: __Base](__Base): pass
+                return Inner
+
+        Inner = Outer().meth()
+        self.assertEqual(Inner.__bases__, (dict, Generic))
+        self.assertIs(Inner.__type_params__[0].__bound__, dict)
+
+    def test_type_param_hides_private_name_of_enclosing_class(self):
+        class Outer:
+            __T = "outer"
+            class Inner[__T, U: __T](make_base(__T)):
+                param = __T
+
+        T, U = Outer.Inner.__type_params__
+        self.assertIs(U.__bound__, T)
+        self.assertIs(Outer.Inner.__bases__[0].__arg__, T)
+        self.assertIs(Outer.Inner.param, T)
+
+    def test_private_type_param_of_enclosing_class(self):
+        class Outer[__T]:
+            class Inner[U: __T](make_base(__T)): pass
+
+        T, = Outer.__type_params__
+        self.assertIs(Outer.Inner.__type_params__[0].__bound__, T)
+        self.assertIs(Outer.Inner.__bases__[0].__arg__, T)
+
 
 class TypeParamsComplexCallsTest(unittest.TestCase):
     def test_defaults(self):

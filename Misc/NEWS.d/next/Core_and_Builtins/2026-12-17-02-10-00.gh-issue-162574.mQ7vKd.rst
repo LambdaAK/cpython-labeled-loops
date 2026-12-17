@@ -1,0 +1,3 @@
+Fix name mangling in the definition of a :ref:`generic class <generic-classes>`
+nested in another class. Private names of the enclosing class can now be used in
+the base classes, keyword arguments and type parameters of the nested class.
