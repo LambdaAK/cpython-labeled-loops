@@ -1249,7 +1249,7 @@ Control flow
                                     value=Constant(value=Ellipsis))])])])
 
 
-.. class:: For(target, iter, body, orelse, type_comment)
+.. class:: For(target, iter, body, orelse, type_comment, label)
 
    A ``for`` loop. ``target`` holds the variable(s) the loop assigns to, as a
    single :class:`Name`, :class:`Tuple`, :class:`List`, :class:`Attribute` or
@@ -1261,6 +1261,13 @@ Control flow
    .. attribute:: type_comment
 
        ``type_comment`` is an optional string with the type annotation as a comment.
+
+   .. attribute:: label
+
+       ``label`` is an optional string with the :ref:`label <labeled-loops>` of
+       the loop.
+
+       .. versionadded:: 3.16
 
    .. doctest::
 
@@ -1283,10 +1290,17 @@ Control flow
                             value=Constant(value=Ellipsis))])])
 
 
-.. class:: While(test, body, orelse)
+.. class:: While(test, body, orelse, label)
 
    A ``while`` loop. ``test`` holds the condition, such as a :class:`Compare`
    node.
+
+   .. attribute:: label
+
+       ``label`` is an optional string with the :ref:`label <labeled-loops>` of
+       the loop.
+
+       .. versionadded:: 3.16
 
    .. doctest::
 
@@ -1308,10 +1322,14 @@ Control flow
                             value=Constant(value=Ellipsis))])])
 
 
-.. class:: Break
-           Continue
+.. class:: Break(label)
+           Continue(label)
 
-   The ``break`` and ``continue`` statements.
+   The ``break`` and ``continue`` statements.  ``label`` is an optional string with
+   the :ref:`label <labeled-loops>` of the loop to jump to.
+
+   .. versionchanged:: 3.16
+      Added the ``label`` field.
 
    .. doctest::
 
@@ -2235,7 +2253,7 @@ Async and await
                                 func=Name(id='other_func'))))])])
 
 
-.. class:: AsyncFor(target, iter, body, orelse, type_comment)
+.. class:: AsyncFor(target, iter, body, orelse, type_comment, label)
            AsyncWith(items, body, type_comment)
 
    ``async for`` loops and ``async with`` context managers. They have the same

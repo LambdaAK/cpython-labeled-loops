@@ -49,6 +49,7 @@ Summarizing:
    compound_stmt: `if_stmt`
                 : | `while_stmt`
                 : | `for_stmt`
+                : | `labeled_loop`
                 : | `try_stmt`
                 : | `with_stmt`
                 : | `match_stmt`
@@ -197,6 +198,36 @@ For instance, iterating ``range(3)`` successively yields 0, 1, and then 2.
 
 .. versionchanged:: 3.11
    Starred elements are now allowed in the expression list.
+
+
+.. _labeled-loops:
+
+Labeled loops
+=============
+
+.. index::
+   single: label; loop
+   single: : (colon); loop label
+
+.. productionlist:: python-grammar
+   labeled_loop: `identifier` ":" (`for_stmt` | `while_stmt` | `async_for_stmt`)
+
+A loop can have a label, which lets :keyword:`break` and :keyword:`continue`
+statements in a nested loop refer to it::
+
+   outer: for row in grid:
+       for cell in row:
+           if cell == target:
+               break outer
+
+The label must be on the same line as the start of the loop.  It is not a
+variable: it can have the same name as one, and it does not bind a name.
+
+Nested loops must have different labels.  A label cannot be used in the
+:keyword:`!else` clause of its own loop, or in a function or class definition
+within the loop.
+
+.. versionadded:: 3.16
 
 
 .. _try:

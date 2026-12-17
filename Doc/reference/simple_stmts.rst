@@ -668,7 +668,7 @@ The :keyword:`!break` statement
    pair: loop; statement
 
 .. productionlist:: python-grammar
-   break_stmt: "break"
+   break_stmt: "break" [`identifier`]
 
 :keyword:`break` may only occur syntactically nested in a :keyword:`for` or
 :keyword:`while` loop, but not nested in a function or class definition within
@@ -680,6 +680,10 @@ that loop.
 It terminates the nearest enclosing loop, skipping the optional :keyword:`!else`
 clause if the loop has one.
 
+If an identifier is given, the statement instead terminates the enclosing loop
+with that :ref:`label <labeled-loops>`, along with every loop nested in between.
+The :keyword:`!else` clauses of all these loops are skipped.
+
 If a :keyword:`for` loop is terminated by :keyword:`break`, the loop control
 target keeps its current value.
 
@@ -688,6 +692,9 @@ target keeps its current value.
 When :keyword:`break` passes control out of a :keyword:`try` statement with a
 :keyword:`finally` clause, that :keyword:`!finally` clause is executed before
 really leaving the loop.
+
+.. versionchanged:: 3.16
+   Added support for loop labels.
 
 
 .. _continue:
@@ -703,15 +710,20 @@ The :keyword:`!continue` statement
    pair: keyword; finally
 
 .. productionlist:: python-grammar
-   continue_stmt: "continue"
+   continue_stmt: "continue" [`identifier`]
 
 :keyword:`continue` may only occur syntactically nested in a :keyword:`for` or
 :keyword:`while` loop, but not nested in a function or class definition within
-that loop.  It continues with the next cycle of the nearest enclosing loop.
+that loop.  It continues with the next cycle of the nearest enclosing loop, or,
+if an identifier is given, of the enclosing loop with that
+:ref:`label <labeled-loops>`.
 
 When :keyword:`continue` passes control out of a :keyword:`try` statement with a
 :keyword:`finally` clause, that :keyword:`!finally` clause is executed before
 really starting the next loop cycle.
+
+.. versionchanged:: 3.16
+   Added support for loop labels.
 
 
 .. _import:
