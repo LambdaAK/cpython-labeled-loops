@@ -12,6 +12,7 @@ typedef struct {
     bool in_finally;
     bool in_funcdef;
     bool in_loop;
+    identifier loop_label;  /* borrowed, NULL if the loop has no label */
 } ControlFlowInFinallyContext;
 
 typedef struct {
@@ -41,7 +42,8 @@ get_cf_finally_top(_PyASTPreprocessState *state)
 }
 
 static int
-push_cf_context(_PyASTPreprocessState *state, stmt_ty node, bool finally, bool funcdef, bool loop)
+push_cf_context(_PyASTPreprocessState *state, stmt_ty node, bool finally, bool funcdef, bool loop,
+                identifier loop_label)
 {
     if (_Py_CArray_EnsureCapacity(&state->cf_finally, state->cf_finally_used+1) < 0) {
         return 0;
@@ -53,6 +55,7 @@ push_cf_context(_PyASTPreprocessState *state, stmt_ty node, bool finally, bool f
     ctx->in_finally = finally;
     ctx->in_funcdef = funcdef;
     ctx->in_loop = loop;
+    ctx->loop_label = loop_label;
     return 1;
 }
 
@@ -93,31 +96,42 @@ before_return(_PyASTPreprocessState *state, stmt_ty node_)
 }
 
 static int
-before_loop_exit(_PyASTPreprocessState *state, stmt_ty node_, const char *kw)
+before_loop_exit(_PyASTPreprocessState *state, stmt_ty node_, const char *kw,
+                 identifier label)
 {
-    if (state->enable_warnings && state->cf_finally_used > 0) {
-        ControlFlowInFinallyContext *ctx = get_cf_finally_top(state);
-        if (ctx->in_finally && ! ctx->in_loop) {
-            if (!control_flow_in_finally_warning(kw, node_, state)) {
-                return 0;
-            }
+    if (!state->enable_warnings || state->cf_finally_used == 0) {
+        return 1;
+    }
+    /* Look outwards for the loop that this statement jumps to, and warn if
+     * there is a finally block in the way. */
+    ControlFlowInFinallyContext *ctx = get_cf_finally_top(state);
+    for (int i = state->cf_finally_used; i > 0; i--, ctx--) {
+        if (ctx->in_finally) {
+            return control_flow_in_finally_warning(kw, node_, state);
+        }
+        if (!ctx->in_loop || label == NULL) {
+            break;
+        }
+        if (ctx->loop_label != NULL && _PyUnicode_Equal(ctx->loop_label, label)) {
+            break;
         }
     }
     return 1;
 }
 
-#define PUSH_CONTEXT(S, N, FINALLY, FUNCDEF, LOOP) \
-    if (!push_cf_context((S), (N), (FINALLY), (FUNCDEF), (LOOP))) { \
+#define PUSH_CONTEXT(S, N, FINALLY, FUNCDEF, LOOP, LABEL) \
+    if (!push_cf_context((S), (N), (FINALLY), (FUNCDEF), (LOOP), (LABEL))) { \
         return 0; \
     }
 
 #define POP_CONTEXT(S) pop_cf_context(S)
 
-#define BEFORE_FINALLY(S, N)    PUSH_CONTEXT((S), (N), true, false, false)
+#define BEFORE_FINALLY(S, N)    PUSH_CONTEXT((S), (N), true, false, false, NULL)
 #define AFTER_FINALLY(S)        POP_CONTEXT(S)
-#define BEFORE_FUNC_BODY(S, N)  PUSH_CONTEXT((S), (N), false, true, false)
+#define BEFORE_FUNC_BODY(S, N)  PUSH_CONTEXT((S), (N), false, true, false, NULL)
 #define AFTER_FUNC_BODY(S)      POP_CONTEXT(S)
-#define BEFORE_LOOP_BODY(S, N)  PUSH_CONTEXT((S), (N), false, false, true)
+#define BEFORE_LOOP_BODY(S, N, LABEL) \
+    PUSH_CONTEXT((S), (N), false, false, true, (LABEL))
 #define AFTER_LOOP_BODY(S)      POP_CONTEXT(S)
 
 #define BEFORE_RETURN(S, N) \
@@ -125,8 +139,8 @@ before_loop_exit(_PyASTPreprocessState *state, stmt_ty node_, const char *kw)
         return 0; \
     }
 
-#define BEFORE_LOOP_EXIT(S, N, KW) \
-    if (!before_loop_exit((S), (N), (KW))) { \
+#define BEFORE_LOOP_EXIT(S, N, KW, LABEL) \
+    if (!before_loop_exit((S), (N), (KW), (LABEL))) { \
         return 0; \
     }
 
@@ -746,7 +760,7 @@ astfold_stmt(stmt_ty node_, PyArena *ctx_, _PyASTPreprocessState *state)
     case For_kind: {
         CALL(astfold_expr, expr_ty, node_->v.For.target);
         CALL(astfold_expr, expr_ty, node_->v.For.iter);
-        BEFORE_LOOP_BODY(state, node_);
+        BEFORE_LOOP_BODY(state, node_, node_->v.For.label);
         CALL_SEQ(astfold_stmt, stmt, node_->v.For.body);
         AFTER_LOOP_BODY(state);
         CALL_SEQ(astfold_stmt, stmt, node_->v.For.orelse);
@@ -755,7 +769,7 @@ astfold_stmt(stmt_ty node_, PyArena *ctx_, _PyASTPreprocessState *state)
     case AsyncFor_kind: {
         CALL(astfold_expr, expr_ty, node_->v.AsyncFor.target);
         CALL(astfold_expr, expr_ty, node_->v.AsyncFor.iter);
-        BEFORE_LOOP_BODY(state, node_);
+        BEFORE_LOOP_BODY(state, node_, node_->v.AsyncFor.label);
         CALL_SEQ(astfold_stmt, stmt, node_->v.AsyncFor.body);
         AFTER_LOOP_BODY(state);
         CALL_SEQ(astfold_stmt, stmt, node_->v.AsyncFor.orelse);
@@ -763,7 +777,7 @@ astfold_stmt(stmt_ty node_, PyArena *ctx_, _PyASTPreprocessState *state)
     }
     case While_kind: {
         CALL(astfold_expr, expr_ty, node_->v.While.test);
-        BEFORE_LOOP_BODY(state, node_);
+        BEFORE_LOOP_BODY(state, node_, node_->v.While.label);
         CALL_SEQ(astfold_stmt, stmt, node_->v.While.body);
         AFTER_LOOP_BODY(state);
         CALL_SEQ(astfold_stmt, stmt, node_->v.While.orelse);
@@ -816,10 +830,10 @@ astfold_stmt(stmt_ty node_, PyArena *ctx_, _PyASTPreprocessState *state)
         CALL_SEQ(astfold_match_case, match_case, node_->v.Match.cases);
         break;
     case Break_kind:
-        BEFORE_LOOP_EXIT(state, node_, "break");
+        BEFORE_LOOP_EXIT(state, node_, "break", node_->v.Break.label);
         break;
     case Continue_kind:
-        BEFORE_LOOP_EXIT(state, node_, "continue");
+        BEFORE_LOOP_EXIT(state, node_, "continue", node_->v.Continue.label);
         break;
     // The following statements don't contain any subexpressions to be folded
     case Import_kind:

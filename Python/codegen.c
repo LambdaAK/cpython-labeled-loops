@@ -2163,6 +2163,17 @@ codegen_if(compiler *c, stmt_ty s)
     return SUCCESS;
 }
 
+/* Nested loops must have different labels. */
+static int
+codegen_check_loop_label(compiler *c, location loc, identifier label)
+{
+    if (label != NULL && _PyCompile_InLoopWithLabel(c, label)) {
+        return _PyCompile_Error(
+            c, loc, "label '%U' is already used by an enclosing loop", label);
+    }
+    return SUCCESS;
+}
+
 static int
 codegen_for(compiler *c, stmt_ty s)
 {
@@ -2172,6 +2183,7 @@ codegen_for(compiler *c, stmt_ty s)
     NEW_JUMP_TARGET_LABEL(c, cleanup);
     NEW_JUMP_TARGET_LABEL(c, end);
 
+    RETURN_IF_ERROR(codegen_check_loop_label(c, loc, s->v.For.label));
     RETURN_IF_ERROR(_PyCompile_PushFBlock(c, loc, COMPILE_FBLOCK_FOR_LOOP, start, end,
                                           s->v.For.label));
 
@@ -2224,6 +2236,7 @@ codegen_async_for(compiler *c, stmt_ty s)
     ADDOP(c, LOC(s->v.AsyncFor.iter), GET_AITER);
 
     USE_LABEL(c, start);
+    RETURN_IF_ERROR(codegen_check_loop_label(c, loc, s->v.AsyncFor.label));
     RETURN_IF_ERROR(_PyCompile_PushFBlock(c, loc, COMPILE_FBLOCK_ASYNC_FOR_LOOP, start, end,
                                           s->v.AsyncFor.label));
 
@@ -2267,6 +2280,7 @@ codegen_while(compiler *c, stmt_ty s)
 
     USE_LABEL(c, loop);
 
+    RETURN_IF_ERROR(codegen_check_loop_label(c, LOC(s), s->v.While.label));
     RETURN_IF_ERROR(_PyCompile_PushFBlock(c, LOC(s), COMPILE_FBLOCK_WHILE_LOOP, loop, end,
                                           s->v.While.label));
     RETURN_IF_ERROR(codegen_jump_if(c, LOC(s), s->v.While.test, anchor, 0));
@@ -2329,6 +2343,9 @@ codegen_return(compiler *c, stmt_ty s)
 static int
 codegen_break(compiler *c, location loc, identifier label)
 {
+    if (label != NULL && !_PyCompile_InLoopWithLabel(c, label)) {
+        return _PyCompile_Error(c, loc, "no enclosing loop is labeled '%U'", label);
+    }
     fblockinfo *loop = NULL;
     location origin_loc = loc;
     /* Emit instruction with line number */
@@ -2345,6 +2362,9 @@ codegen_break(compiler *c, location loc, identifier label)
 static int
 codegen_continue(compiler *c, location loc, identifier label)
 {
+    if (label != NULL && !_PyCompile_InLoopWithLabel(c, label)) {
+        return _PyCompile_Error(c, loc, "no enclosing loop is labeled '%U'", label);
+    }
     fblockinfo *loop = NULL;
     location origin_loc = loc;
     /* Emit instruction with line number */
