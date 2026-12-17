@@ -896,6 +896,37 @@ _PyCompile_TopFBlock(compiler *c)
     return &c->u->u_fblock[c->u->u_nfblocks - 1];
 }
 
+/* Is this block a loop that 'break label' or 'continue label' can jump to?
+ * If label is NULL, any loop will do. */
+bool
+_PyCompile_IsLoopWithLabel(const fblockinfo *info, identifier label)
+{
+    switch (info->fb_type) {
+        case COMPILE_FBLOCK_WHILE_LOOP:
+        case COMPILE_FBLOCK_FOR_LOOP:
+        case COMPILE_FBLOCK_ASYNC_FOR_LOOP:
+            break;
+        default:
+            return false;
+    }
+    if (label == NULL) {
+        return true;
+    }
+    identifier loop_label = (identifier)info->fb_datum;
+    return loop_label != NULL && _PyUnicode_Equal(loop_label, label);
+}
+
+bool
+_PyCompile_InLoopWithLabel(compiler *c, identifier label)
+{
+    for (int i = 0; i < c->u->u_nfblocks; i++) {
+        if (_PyCompile_IsLoopWithLabel(&c->u->u_fblock[i], label)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 bool
 _PyCompile_InExceptionHandler(compiler *c)
 {

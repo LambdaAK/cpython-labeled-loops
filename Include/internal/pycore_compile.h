@@ -119,7 +119,8 @@ typedef struct {
     _Py_SourceLocation fb_loc;
     /* (optional) type-specific exit or cleanup block */
     _PyJumpTargetLabel fb_exit;
-    /* (optional) additional information required for unwinding */
+    /* (optional) additional information required for unwinding.
+     * For loops, this is the label (an identifier), or NULL. */
     void *fb_datum;
 } _PyCompile_FBlockInfo;
 
@@ -131,6 +132,8 @@ int _PyCompile_PushFBlock(struct _PyCompiler *c, _Py_SourceLocation loc,
 void _PyCompile_PopFBlock(struct _PyCompiler *c, enum _PyCompile_FBlockType t,
                           _PyJumpTargetLabel block_label);
 _PyCompile_FBlockInfo *_PyCompile_TopFBlock(struct _PyCompiler *c);
+bool _PyCompile_IsLoopWithLabel(const _PyCompile_FBlockInfo *info, identifier label);
+bool _PyCompile_InLoopWithLabel(struct _PyCompiler *c, identifier label);
 bool _PyCompile_InExceptionHandler(struct _PyCompiler *c);
 
 int _PyCompile_EnterScope(struct _PyCompiler *c, identifier name, int scope_type,
